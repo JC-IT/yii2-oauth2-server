@@ -1,5 +1,7 @@
 # OAuth2 Server module for Yii2
 
+[![CI](https://github.com/JC-IT/yii2-oauth2-server/actions/workflows/ci.yml/badge.svg)](https://github.com/JC-IT/yii2-oauth2-server/actions/workflows/ci.yml)
+
 This extension provides a [The PHP League: OAuth 2.0 Server](https://oauth2.thephpleague.com/) module for the Yii2 Framework.
 
 ## Installation
@@ -198,6 +200,9 @@ composer test
 
 The connection can be changed via the `OAUTH2_TEST_DSN`, `OAUTH2_TEST_USERNAME` and `OAUTH2_TEST_PASSWORD` environment
 variables.
+
+GitHub Actions runs the linter (`composer lint`) and the tests on PHP 8.3, 8.4 and 8.5 against MySQL 8 for every push to
+`master` and `*.x` branches and for pull requests, including a run with the lowest allowed dependency versions.
 
 ## Credits
 - [Joey Claessen](https://github.com/joester89)

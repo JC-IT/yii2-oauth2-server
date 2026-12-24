@@ -8,7 +8,7 @@ use yii\web\Request;
 class ServerRequest extends \GuzzleHttp\Psr7\ServerRequest
 {
     public function __construct(
-       Request $request
+        Request $request
     ) {
         parent::__construct(
             $request->method,

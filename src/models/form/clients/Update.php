@@ -59,7 +59,9 @@ class Update extends ActiveForm
             [['grantTypes'], EachValidator::class, 'rule' => [RangeValidator::class, 'range' => array_keys($this->grantOptions())]],
             [['identifier'], StringValidator::class, 'min' => 12],
             [['identifier'], RegularExpressionValidator::class, 'pattern' => '/^[a-z0-9\-]{12,}$/'],
-            [['identifier'], UniqueValidator::class, 'targetClass' => get_class($this->model), 'filter' => function(ActiveQuery $query){$query->andWhere(['not', ['id' => $this->getModel()->id]]);}],
+            [['identifier'], UniqueValidator::class, 'targetClass' => get_class($this->model), 'filter' => function (ActiveQuery $query) {
+                $query->andWhere(['not', ['id' => $this->getModel()->id]]);
+            }],
             [['name'], StringValidator::class, 'min' => 12],
             [['newSecret'], StrengthValidator::class, 'min' => 10, 'upper' => 1, 'lower' => 1, 'digit' => 1, 'special' => 1, 'hasUser' => false, 'hasEmail' => false],
             [['newSecretConfirm'], CompareValidator::class, 'compareAttribute' => 'newSecret'],
