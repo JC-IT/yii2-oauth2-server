@@ -6,6 +6,7 @@ namespace JCIT\oauth2\components\authMethods;
 use JCIT\oauth2\components\ServerRequest;
 use JCIT\oauth2\exceptions\OAuthHttpException;
 use JCIT\oauth2\Module;
+use JCIT\oauth2\repositories\AccessTokenRepository;
 use League\OAuth2\Server\AuthorizationValidators\AuthorizationValidatorInterface;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -66,6 +67,14 @@ abstract class AuthMethod extends \yii\filters\auth\AuthMethod
             && preg_match('/^' . preg_quote($this->getTokenType(), '/') . '\s+\S+/i', $authHeader) === 1;
     }
 
+    /**
+     * Registers the use of the token, shown as last used for i.e. personal access tokens
+     */
+    protected function touchAccessToken(string $identifier): void
+    {
+        \Yii::createObject(AccessTokenRepository::class)->touch($identifier);
+    }
+
     protected function validate(
         ResourceServer $resourceServer,
         ServerRequest $serverRequest,
@@ -83,6 +92,8 @@ abstract class AuthMethod extends \yii\filters\auth\AuthMethod
             if ($identity === null) {
                 $this->handleFailure($response);
             }
+
+            $this->touchAccessToken((string) $serverRequest->getAttribute('oauth_access_token_id'));
 
             return $identity;
         } catch (OAuthServerException $e) {

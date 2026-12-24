@@ -12,6 +12,7 @@ use JCIT\oauth2\migrations\M210617000003CreateAccessTokenTable;
 use JCIT\oauth2\migrations\M210617000004CreateRefreshTokenTable;
 use JCIT\oauth2\migrations\M261224000001UniqueIdentifierIndexes;
 use JCIT\oauth2\migrations\M261224000002CreateDeviceCodeTable;
+use JCIT\oauth2\migrations\M261224000003AddLastUsedAtToAccessToken;
 use JCIT\oauth2\models\activeRecord\Client;
 use JCIT\oauth2\Module;
 use JCIT\oauth2\tests\_data\User;
@@ -164,6 +165,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
                 M210617000004CreateRefreshTokenTable::class,
                 M261224000001UniqueIdentifierIndexes::class,
                 M261224000002CreateDeviceCodeTable::class,
+                M261224000003AddLastUsedAtToAccessToken::class,
             ] as $migration) {
                 (new $migration(['compact' => true]))->up();
             }

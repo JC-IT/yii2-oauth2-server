@@ -24,7 +24,8 @@ use yii\validators\StringValidator;
  * @property int $clientId
  * @property string|null $name
  * @property array $scopes
- * @property string|null $expiresAt
+ * @property string|null $expiresAt Null for personal access tokens that never expire
+ * @property string|null $lastUsedAt Updated when the token is used, at most once per minute
  *
  * @property-read Client $client
  * @property-read RefreshToken[] $refreshTokens

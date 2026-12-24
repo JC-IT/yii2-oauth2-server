@@ -75,7 +75,7 @@ The default views use plain Yii widgets without styling, override them via a the
 | `POST oauth/token` (or `oauth/access-token`) | Token endpoint |
 | `POST oauth/device-authorization` | Device authorization endpoint of the device code grant |
 | `GET,POST oauth/device` | Page where users enter the code shown on their device |
-| `oauth/clients` | Client management, requires `manageClientsRole` |
+| `oauth/clients` | Client management, requires `manageClientsRole` (denied to everyone when not set) |
 
 ### Device code grant
 
@@ -88,6 +88,27 @@ verification uri, and polls the token endpoint while the user enters the code at
 // Optional, defaults to the oauth/device page of the module
 'deviceVerificationUri' => 'https://example.com/oauth/device',
 ```
+
+### Personal access tokens
+
+Users can get tokens for scripts and integrations without an OAuth flow: personal access tokens act as the user, are
+limited by their scopes and can be revoked. They are access tokens of the client configured in
+`personalAccessTokenClient` (default `personal-access-tokens`), so they are validated like any other bearer token.
+Create that client without grants, so nobody can request tokens for it at the token endpoint.
+
+```php
+$issued = \Yii::createObject(\JCIT\oauth2\components\PersonalAccessTokenIssuer::class)->issue(
+    $user,              // UserEntityInterface
+    'Website sync',     // name
+    ['events.read'],    // scopes
+    new DateTimeImmutable('+90 days'), // or null to never expire
+);
+$issued->token;         // show once, only its identifier is stored
+$issued->accessToken;   // the stored access token
+```
+
+The bearer auth method stores when a token was last used (`AccessToken::$lastUsedAt`, at most once per minute).
+`AccessTokenRepository::revokeAllForClient()` revokes all tokens of a client, including their refresh tokens.
 
 ### Token response
 

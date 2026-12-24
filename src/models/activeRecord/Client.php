@@ -86,7 +86,8 @@ class Client extends ActiveRecord
     public function rules(): array
     {
         return [
-            [['identifier', 'grantTypes', 'name'], RequiredValidator::class],
+            // Grants are optional: a client without grants can not request tokens, i.e. the personal access token client
+            [['identifier', 'name'], RequiredValidator::class],
             [['identifier'], StringValidator::class, 'min' => 12, 'max' => 100],
             [['identifier'], RegularExpressionValidator::class, 'pattern' => '/^[a-z0-9\-]{12,}$/'],
             [['identifier'], UniqueValidator::class],

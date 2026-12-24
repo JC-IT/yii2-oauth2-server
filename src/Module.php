@@ -114,6 +114,11 @@ class Module extends \yii\base\Module implements BootstrapInterface
     public string|array|null $deviceVerificationUri = null;
 
     /**
+     * Identifier of the client personal access tokens are issued for, see PersonalAccessTokenIssuer
+     */
+    public string $personalAccessTokenClient = 'personal-access-tokens';
+
+    /**
      * Callback returning extra parameters for the token response: function(AccessTokenEntityInterface $accessToken): array
      */
     public Closure|null $tokenResponseParams = null;
@@ -227,7 +232,7 @@ class Module extends \yii\base\Module implements BootstrapInterface
         return Key::loadFromAsciiSafeString(trim($key));
     }
 
-    protected function createPrivateCryptKey(): CryptKey
+    public function createPrivateCryptKey(): CryptKey
     {
         if (isset($this->privateKey)) {
             return new CryptKey($this->privateKey, null, false);
