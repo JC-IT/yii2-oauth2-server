@@ -42,6 +42,9 @@ class DeviceCode extends ActiveRecord
         return '{{%device_code}}';
     }
 
+    /**
+     * @return DeviceCodeQuery<static>
+     */
     public static function find(): DeviceCodeQuery
     {
         return \Yii::createObject(DeviceCodeQuery::class, [get_called_class()]);

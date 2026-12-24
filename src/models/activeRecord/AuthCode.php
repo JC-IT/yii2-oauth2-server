@@ -36,6 +36,9 @@ class AuthCode extends ActiveRecord
         return '{{%auth_code}}';
     }
 
+    /**
+     * @return AuthCodeQuery<static>
+     */
     public static function find(): AuthCodeQuery
     {
         return \Yii::createObject(AuthCodeQuery::class, [get_called_class()]);

@@ -60,6 +60,9 @@ class Client extends ActiveRecord
         return '{{%client}}';
     }
 
+    /**
+     * @return ClientQuery<static>
+     */
     public static function find(): ClientQuery
     {
         return \Yii::createObject(ClientQuery::class, [get_called_class()]);

@@ -27,6 +27,9 @@ class RefreshToken extends ActiveRecord
         return '{{%refresh_token}}';
     }
 
+    /**
+     * @return RefreshTokenQuery<static>
+     */
     public static function find(): RefreshTokenQuery
     {
         return \Yii::createObject(RefreshTokenQuery::class, [get_called_class()]);

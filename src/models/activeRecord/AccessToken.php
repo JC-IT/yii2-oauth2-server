@@ -41,6 +41,9 @@ class AccessToken extends ActiveRecord
         return '{{%access_token}}';
     }
 
+    /**
+     * @return AccessTokenQuery<static>
+     */
     public static function find(): AccessTokenQuery
     {
         return \Yii::createObject(AccessTokenQuery::class, [get_called_class()]);
