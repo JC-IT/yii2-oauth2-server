@@ -53,7 +53,7 @@
                 "composer test"
             ],
             "commit-msg": [
-                "npx commitlint -e"
+                "npx --no-install commitlint --edit \"$1\""
             ]
         }
     },

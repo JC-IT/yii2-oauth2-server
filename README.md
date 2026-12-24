@@ -201,8 +201,15 @@ composer test
 The connection can be changed via the `OAUTH2_TEST_DSN`, `OAUTH2_TEST_USERNAME` and `OAUTH2_TEST_PASSWORD` environment
 variables.
 
-GitHub Actions runs the linter (`composer lint`) and the tests on PHP 8.3, 8.4 and 8.5 against MySQL 8 for every push to
-`master` and `*.x` branches and for pull requests, including a run with the lowest allowed dependency versions.
+## Contributing
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), i.e. `feat: add device code grant`
+or `fix!: ...` for breaking changes. They are checked by [commitlint](https://commitlint.js.org) in the `commit-msg`
+hook (installed by `composer install`) and in CI. Run `npm install` once to install commitlint for the hook (Node.js 18+).
+
+GitHub Actions checks the commit messages, runs the linter (`composer lint`) and the tests on PHP 8.3, 8.4 and 8.5
+against MySQL 8 for every push to `master` and `*.x` branches and for pull requests, including a run with the lowest
+allowed dependency versions.
 
 ## Credits
 - [Joey Claessen](https://github.com/joester89)

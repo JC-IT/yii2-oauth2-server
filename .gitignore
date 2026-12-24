@@ -3,3 +3,6 @@
 .phpunit.cache
 vendor
 composer.lock
+node_modules
+cghooks.lock
+
