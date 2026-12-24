@@ -41,18 +41,19 @@ class ClientsController extends Controller
             ],
         ];
 
-        if ($this->accessRole) {
-            $result['access'] = [
-                'class' => AccessControl::class,
-                'rules' => [
+        // Without a configured role nobody may manage clients here, the pages must never be open by default
+        $result['access'] = [
+            'class' => AccessControl::class,
+            'rules' => $this->accessRole
+                ? [
                     [
                         'allow' => true,
                         'actions' => ['create', 'delete', 'index', 'update'],
                         'roles' => [$this->accessRole],
                     ],
                 ]
-            ];
-        }
+                : [],
+        ];
 
         return ArrayHelper::merge(parent::behaviors(), $result);
     }
