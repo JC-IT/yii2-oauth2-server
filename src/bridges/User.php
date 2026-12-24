@@ -10,8 +10,8 @@ class User implements UserEntityInterface
 {
     use EntityTrait;
 
-    public function __construct(string $identifier)
+    public function __construct(int|string $identifier)
     {
-        $this->setIdentifier($identifier);
+        $this->setIdentifier((string) $identifier);
     }
 }

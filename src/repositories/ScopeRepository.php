@@ -5,12 +5,11 @@ namespace JCIT\oauth2\repositories;
 
 use JCIT\oauth2\Module;
 use JCIT\oauth2\objects\Scope;
-use League\OAuth2\Server\RequestTypes\AuthorizationRequest;
+use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 
 class ScopeRepository
 {
     public function __construct(
-        protected AccessTokenRepository $accessTokenRepository,
         protected ClientRepository $clientRepository,
     ) {
     }
@@ -25,32 +24,43 @@ class ScopeRepository
     }
 
     /**
-     * @return Scope[]
+     * Resolves the scopes a client gets: its default scopes plus the requested ones, limited to the
+     * scopes the client is allowed to use
+     *
+     * @param string[] $requestedScopeIdentifiers
+     * @return array<string, Scope> indexed by identifier
      */
-    public function resolveForAuthorizationRequest(Module $module, AuthorizationRequest $authorizationRequest): array
+    public function resolve(Module $module, string $clientIdentifier, array $requestedScopeIdentifiers): array
     {
-        $scopes = [];
+        $client = $this->clientRepository->fetchByIdentifier($clientIdentifier);
+        if (!$client) {
+            return [];
+        }
 
-        $client = $this->clientRepository->fetchByIdentifier($authorizationRequest->getClient()->getIdentifier());
+        $expand = static fn (array $identifiers): array => in_array('*', $identifiers, true)
+            ? array_keys($module->scopes)
+            : $identifiers;
 
-        $defaultScopes = in_array('*', $client->defaultScopes) ? array_keys($module->scopes) : $client->defaultScopes;
-        foreach ($defaultScopes as $defaultScope) {
-            if ($scope = $this->fetch($module, $defaultScope)) {
-                $scopes[$scope->getIdentifier()] = $scope;
+        $allowed = $expand($client->allowedScopes ?? []);
+        $result = [];
+        foreach (array_merge($expand($client->defaultScopes ?? []), $requestedScopeIdentifiers) as $identifier) {
+            if (in_array($identifier, $allowed, true) && ($scope = $this->fetch($module, $identifier))) {
+                $result[$identifier] = $scope;
             }
         }
 
-        foreach ($authorizationRequest->getScopes() as $scope) {
-            if ($scope = $this->fetch($module, $scope->getIdentifier())) {
-                $scopes[$scope->getIdentifier()] = $scope;
-            }
-        }
+        return $result;
+    }
 
-        $allowedScopeIdentifiers = in_array('*', $client->allowedScopes) ? array_keys($module->scopes) : $client->allowedScopes;
-        $scopes = array_filter($scopes, function(Scope $scope) use ($allowedScopeIdentifiers) {
-            return in_array($scope->getIdentifier(), $allowedScopeIdentifiers);
-        });
-
-        return $scopes;
+    /**
+     * @return array<string, Scope>
+     */
+    public function resolveForAuthorizationRequest(Module $module, AuthorizationRequestInterface $authorizationRequest): array
+    {
+        return $this->resolve(
+            $module,
+            $authorizationRequest->getClient()->getIdentifier(),
+            array_map(static fn ($scope) => $scope->getIdentifier(), $authorizationRequest->getScopes())
+        );
     }
 }

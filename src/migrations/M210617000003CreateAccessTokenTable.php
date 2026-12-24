@@ -12,7 +12,7 @@ class M210617000003CreateAccessTokenTable extends Migration
             [
                 'id' => $this->primaryKey(),
                 'identifier' => $this->string(100)->notNull(),
-                'userId' => $this->integer()->null(),
+                'userId' => $this->userIdColumn()->null(),
                 'clientId' => $this->integer()->notNull(),
                 'name' => $this->string()->null(),
                 'scopes' => $this->json()->null(),

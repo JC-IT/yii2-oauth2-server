@@ -11,7 +11,6 @@ use League\OAuth2\Server\Repositories\ScopeRepositoryInterface;
 class ScopeRepository implements ScopeRepositoryInterface
 {
     public function __construct(
-        protected \JCIT\oauth2\repositories\ClientRepository $clientRepository,
         protected \JCIT\oauth2\repositories\ScopeRepository $scopeRepository,
     ) {
     }
@@ -21,7 +20,7 @@ class ScopeRepository implements ScopeRepositoryInterface
         return Module::getInstance();
     }
 
-    public function getScopeEntityByIdentifier($identifier): ?ScopeEntityInterface
+    public function getScopeEntityByIdentifier(string $identifier): ?ScopeEntityInterface
     {
         $scope = $this->scopeRepository->fetch($this->getModule(), $identifier);
 
@@ -29,7 +28,7 @@ class ScopeRepository implements ScopeRepositoryInterface
     }
 
     /**
-     * @param Scope[] $scopes
+     * @param ScopeEntityInterface[] $scopes
      * @return Scope[]
      */
     public function finalizeScopes(
@@ -39,26 +38,12 @@ class ScopeRepository implements ScopeRepositoryInterface
         string|null $userIdentifier = null,
         ?string $authCodeId = null
     ): array {
-        $client = $this->clientRepository->fetchByIdentifier($clientEntity->getIdentifier());
-        $module = $this->getModule();
-        $result = [];
+        $resolved = $this->scopeRepository->resolve(
+            $this->getModule(),
+            $clientEntity->getIdentifier(),
+            array_map(static fn (ScopeEntityInterface $scope) => $scope->getIdentifier(), $scopes)
+        );
 
-        $defaultScopes = in_array('*', $client->defaultScopes) ? array_keys($module->scopes) : $client->defaultScopes;
-        foreach ($defaultScopes as $defaultScope) {
-            if ($scope = $this->getScopeEntityByIdentifier($defaultScope)) {
-                $result[$scope->getIdentifier()] = $scope;
-            }
-        }
-
-        foreach ($scopes as $requestedScope) {
-            $result[$requestedScope->getIdentifier()] = $requestedScope;
-        }
-
-        $allowedScopeIdentifiers = in_array('*', $client->allowedScopes) ? array_keys($module->scopes) : $client->allowedScopes;
-        $result = array_filter($result, function(Scope $scope) use ($allowedScopeIdentifiers) {
-            return in_array($scope->getIdentifier(), $allowedScopeIdentifiers);
-        });
-
-        return $result;
+        return array_values(array_map(static fn ($scope) => new Scope($scope->getIdentifier()), $resolved));
     }
 }

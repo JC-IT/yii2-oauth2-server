@@ -3,21 +3,15 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\traits;
 
-use yii\db\Expression;
-
 trait RevokableQueryTrait
 {
-    public function notRevoked(): self
+    public function notRevoked(): static
     {
-        return $this->andWhere([
-            'OR',
-            ['revokedAt' => null],
-            ['>=', 'revokedAt', new Expression('NOW()')],
-        ]);
+        return $this->andWhere([$this->qualify('revokedAt') => null]);
     }
 
-    public function revoked(): self
+    public function revoked(): static
     {
-        return $this->andWhere(['not', ['revokedAt' => null]]);
+        return $this->andWhere(['not', [$this->qualify('revokedAt') => null]]);
     }
 }

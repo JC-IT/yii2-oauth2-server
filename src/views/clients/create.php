@@ -4,8 +4,8 @@ declare(strict_types=1);
 use JCIT\oauth2\models\form\clients\Create;
 use kartik\password\PasswordInput;
 use unclead\multipleinput\MultipleInput;
-use yii\bootstrap4\ActiveForm;
-use yii\bootstrap4\Html;
+use yii\widgets\ActiveForm;
+use yii\helpers\Html;
 use yii\web\View;
 
 /**
@@ -18,7 +18,6 @@ $this->title = \Yii::t('JCIT.oauth2', 'Create client');
 echo Html::tag('h1', $this->title);
 
 $form = ActiveForm::begin([
-    'layout' => ActiveForm::LAYOUT_HORIZONTAL,
     'method' => 'POST',
 ]);
 

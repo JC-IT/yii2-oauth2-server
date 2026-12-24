@@ -12,15 +12,28 @@ class Client implements ClientEntityInterface
     use ClientTrait;
     use EntityTrait;
 
+    /**
+     * @param string[] $redirectUri
+     * @param string[] $grantTypes Grants the client may use (and the module has enabled)
+     */
     public function __construct(
         string $identifier,
         string $name,
         array $redirectUri,
         bool $isConfidential = false,
+        private readonly array $grantTypes = [],
     ) {
         $this->identifier = $identifier;
         $this->name = $name;
         $this->redirectUri = $redirectUri;
         $this->isConfidential = $isConfidential;
+    }
+
+    /**
+     * Used by the League server to check the grant of a request and whether refresh tokens are issued
+     */
+    public function supportsGrantType(string $grantType): bool
+    {
+        return in_array($grantType, $this->grantTypes, true);
     }
 }

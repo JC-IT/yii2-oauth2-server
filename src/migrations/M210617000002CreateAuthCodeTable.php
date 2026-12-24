@@ -12,7 +12,7 @@ class M210617000002CreateAuthCodeTable extends Migration
             [
                 'id' => $this->primaryKey(),
                 'identifier' => $this->string(100)->notNull(),
-                'userId' => $this->integer()->null(),
+                'userId' => $this->userIdColumn()->null(),
                 'clientId' => $this->integer()->notNull(),
                 'scopes' => $this->json()->null(),
                 'createdAt' => $this->timestamp()->null(),

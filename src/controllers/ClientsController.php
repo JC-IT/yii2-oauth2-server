@@ -28,38 +28,33 @@ class ClientsController extends Controller
 
     public function behaviors(): array
     {
-        $result = [];
+        $result = [
+            'verb' => [
+                'class' => VerbFilter::class,
+                'actions' => [
+                    'create' => ['GET', 'POST'],
+                    // Yii's ActionColumn sends a POST for delete
+                    'delete' => ['POST', 'DELETE'],
+                    'index' => ['GET'],
+                    'update' => ['GET', 'PUT'],
+                ]
+            ],
+        ];
 
         if ($this->accessRole) {
-            $result = ArrayHelper::merge($result, [
-                'access' => [
-                    'class' => AccessControl::class,
-                    'rules' => [
-                        [
-                            'allow' => true,
-                            'actions' => [
-                                'create',
-                                'delete',
-                                'index',
-                                'update',
-                            ],
-                            'roles' => [$this->accessRole],
-                        ],
-                    ]
-                ],
-                'verb' => [
-                    'class' => VerbFilter::class,
-                    'actions' => [
-                        'create' => ['GET', 'POST'],
-                        'delete' => ['DELETE'],
-                        'index' => ['GET'],
-                        'update' => ['GET', 'PUT'],
-                    ]
+            $result['access'] = [
+                'class' => AccessControl::class,
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'actions' => ['create', 'delete', 'index', 'update'],
+                        'roles' => [$this->accessRole],
+                    ],
                 ]
-            ]);
+            ];
         }
 
-        return $result;
+        return ArrayHelper::merge(parent::behaviors(), $result);
     }
 
     public function init()

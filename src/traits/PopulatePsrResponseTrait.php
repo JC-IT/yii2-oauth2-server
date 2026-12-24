@@ -13,8 +13,11 @@ trait PopulatePsrResponseTrait
         $yiiResponse->data = $psrResponse->getBody();
         $yiiResponse->setStatusCode($psrResponse->getStatusCode());
         $headers = $yiiResponse->getHeaders();
-        foreach ($psrResponse->getHeaders() as $key => $value) {
-            $headers->set($key, $value);
+        foreach ($psrResponse->getHeaders() as $name => $values) {
+            $headers->remove($name);
+            foreach ($values as $value) {
+                $headers->add($name, $value);
+            }
         }
     }
 }

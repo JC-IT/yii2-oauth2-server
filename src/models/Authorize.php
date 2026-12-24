@@ -5,7 +5,7 @@ namespace JCIT\oauth2\models;
 
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Entities\UserEntityInterface;
-use League\OAuth2\Server\RequestTypes\AuthorizationRequest;
+use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use yii\base\Model;
 use yii\validators\BooleanValidator;
 use yii\validators\DefaultValueValidator;
@@ -16,7 +16,7 @@ class Authorize extends Model
     public bool $accept = false;
 
     public function __construct(
-        protected AuthorizationRequest $authorizationRequest,
+        protected AuthorizationRequestInterface $authorizationRequest,
         protected UserEntityInterface $userEntity,
         $config = []
     ) {

@@ -3,14 +3,18 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\repositories;
 
-use JCIT\oauth2\exceptions\FailedSaveException;
+use JCIT\oauth2\helpers\DateTime;
 use JCIT\oauth2\models\activeRecord\AccessToken;
+use JCIT\oauth2\queries\AccessTokenQuery;
+use JCIT\oauth2\traits\SaveTokenTrait;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Entities\UserEntityInterface;
-use yii\db\Expression;
 
 class AccessTokenRepository
 {
+    use SaveTokenTrait;
+
+    /** @var class-string<AccessToken> */
     public string $accessTokenClass = AccessToken::class;
 
     public function __construct(
@@ -18,28 +22,29 @@ class AccessTokenRepository
     ) {
     }
 
-    public function create($attributes): AccessToken
+    public function create(array $attributes): AccessToken
     {
         $model = new ($this->accessTokenClass)($attributes);
-
-        if (!$model->save()) {
-            throw new FailedSaveException($model->errors);
-        }
-
+        $this->saveToken($model);
         return $model;
     }
 
     public function fetch(string $identifier): ?AccessToken
     {
-        return $this->accessTokenClass::findOne(['identifier' => $identifier]);
+        return $this->find()->andWhere(['identifier' => $identifier])->one();
     }
 
     public function fetchValidForUser(UserEntityInterface $user, ClientEntityInterface $client): ?AccessToken
     {
-        return $this->accessTokenClass::find()
+        $clientModel = $this->clientRepository->fetchByIdentifier($client->getIdentifier());
+        if (!$clientModel) {
+            return null;
+        }
+
+        return $this->find()
             ->andWhere([
                 'userId' => $user->getIdentifier(),
-                'clientId' => $this->clientRepository->fetchByIdentifier($client->getIdentifier())?->id,
+                'clientId' => $clientModel->id,
             ])
             ->notRevoked()
             ->notExpired()
@@ -47,15 +52,23 @@ class AccessTokenRepository
             ->one();
     }
 
+    public function find(): AccessTokenQuery
+    {
+        return $this->accessTokenClass::find();
+    }
+
     public function isRevoked(string $identifier): bool
     {
         $model = $this->fetch($identifier);
 
-        return !$model || !is_null($model->revokedAt);
+        return !$model || $model->isRevoked;
     }
 
     public function revoke(string $identifier): void
     {
-        $this->accessTokenClass::updateAll(['revokedAt' => new Expression('NOW()')], ['identifier' => $identifier]);
+        $this->accessTokenClass::updateAll(
+            ['revokedAt' => DateTime::now()],
+            ['identifier' => $identifier, 'revokedAt' => null]
+        );
     }
 }

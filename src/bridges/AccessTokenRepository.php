@@ -3,9 +3,8 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\bridges;
 
-use DateTimeImmutable;
-use JCIT\oauth2\events\AccessTokenCreated;
-use JCIT\oauth2\traits\EventDispatchTrait;
+use JCIT\oauth2\exceptions\FailedSaveException;
+use JCIT\oauth2\helpers\DateTime;
 use JCIT\oauth2\traits\FormatScopesForStorageTrait;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
@@ -13,7 +12,6 @@ use League\OAuth2\Server\Repositories\AccessTokenRepositoryInterface;
 
 class AccessTokenRepository implements AccessTokenRepositoryInterface
 {
-    use EventDispatchTrait;
     use FormatScopesForStorageTrait;
 
     public function __construct(
@@ -22,46 +20,34 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
     ) {
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getNewToken(ClientEntityInterface $clientEntity, array $scopes, $userIdentifier = null): AccessToken
-    {
+    public function getNewToken(
+        ClientEntityInterface $clientEntity,
+        array $scopes,
+        string|null $userIdentifier = null
+    ): AccessToken {
         return new AccessToken($userIdentifier, $scopes, $clientEntity);
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function isAccessTokenRevoked($tokenId): bool
+    public function isAccessTokenRevoked(string $tokenId): bool
     {
         return $this->accessTokenRepository->isRevoked($tokenId);
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function persistNewAccessToken(AccessTokenEntityInterface $accessTokenEntity): void
     {
+        $client = $this->clientRepository->fetchByIdentifier($accessTokenEntity->getClient()->getIdentifier())
+            ?? throw new FailedSaveException(['clientId' => ['Client not found.']]);
+
         $this->accessTokenRepository->create([
             'identifier' => $accessTokenEntity->getIdentifier(),
             'userId' => $accessTokenEntity->getUserIdentifier(),
-            'clientId' => $this->clientRepository->fetchByIdentifier($accessTokenEntity->getClient()->getIdentifier())->id,
+            'clientId' => $client->id,
             'scopes' => $this->scopesToArray($accessTokenEntity->getScopes()),
-            'expiresAt' => $accessTokenEntity->getExpiryDateTime()->format(DateTimeImmutable::ATOM),
+            'expiresAt' => DateTime::format($accessTokenEntity->getExpiryDateTime()),
         ]);
-
-        $this->dispatch(AccessTokenCreated::EVENT, new AccessTokenCreated(
-            $accessTokenEntity->getIdentifier(),
-            $accessTokenEntity->getUserIdentifier(),
-            $accessTokenEntity->getClient()->getIdentifier()
-        ));
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function revokeAccessToken($tokenId): void
+    public function revokeAccessToken(string $tokenId): void
     {
         $this->accessTokenRepository->revoke($tokenId);
     }

@@ -1,4 +1,5 @@
 .idea
-tests/_output
+.phpunit.result.cache
+.phpunit.cache
 vendor
 composer.lock

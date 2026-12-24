@@ -4,14 +4,24 @@ declare(strict_types=1);
 namespace JCIT\oauth2\components\authMethods;
 
 use JCIT\oauth2\components\ServerRequest;
+use JCIT\oauth2\exceptions\OAuthHttpException;
 use JCIT\oauth2\Module;
 use League\OAuth2\Server\AuthorizationValidators\AuthorizationValidatorInterface;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Repositories\AccessTokenRepositoryInterface;
 use League\OAuth2\Server\ResourceServer;
+use yii\web\HttpException;
+use yii\web\IdentityInterface;
 use yii\web\Request;
+use yii\web\Response;
+use yii\web\User;
 
+/**
+ * Validates the token and logs in via User::loginByAccessToken() with the access token identifier
+ * (the `oauth_access_token_id` attribute), the type passed is the class name of the auth method.
+ * Use the `oauth_user_id`, `oauth_client_id` and `oauth_scopes` attributes by overriding validate().
+ */
 abstract class AuthMethod extends \yii\filters\auth\AuthMethod
 {
     public function authenticate($user, $request, $response)
@@ -28,16 +38,15 @@ abstract class AuthMethod extends \yii\filters\auth\AuthMethod
                 $this->getPublicKey(),
                 $this->getAuthorizationValidator()
             ),
-            new ServerRequest(
-                $this->request ?: \Yii::$app->getRequest()
-            ),
-            $this->response ?: \Yii::$app->getResponse(),
-            $this->user ?: \Yii::$app->getUser()
+            new ServerRequest($request),
+            $response,
+            $user
         );
     }
 
-    protected abstract function getAccessTokenRepository(): AccessTokenRepositoryInterface;
-    protected abstract function getAuthorizationValidator(): AuthorizationValidatorInterface;
+    abstract protected function getAccessTokenRepository(): AccessTokenRepositoryInterface;
+    abstract protected function getAuthorizationValidator(): AuthorizationValidatorInterface;
+    abstract protected function getTokenType(): string;
 
     protected function getPublicKey(): CryptKey
     {
@@ -46,20 +55,42 @@ abstract class AuthMethod extends \yii\filters\auth\AuthMethod
 
     public function handleFailure($response)
     {
-        throw OAuthServerException::accessDenied();
+        throw new OAuthHttpException(OAuthServerException::accessDenied());
     }
 
-    protected function tokenTypeExists(Request &$request): bool
+    protected function tokenTypeExists(Request $request): bool
     {
         $authHeader = $request->getHeaders()->get('Authorization');
 
-        if (
-            $authHeader !== null && $this->getTokenType() !== null
-            && preg_match('/^' . $this->getTokenType() . '\s+(.*?)$/', $authHeader, $matches)
-        ) {
-            return true;
-        }
+        return $authHeader !== null
+            && preg_match('/^' . preg_quote($this->getTokenType(), '/') . '\s+\S+/i', $authHeader) === 1;
+    }
 
-        return false;
+    protected function validate(
+        ResourceServer $resourceServer,
+        ServerRequest $serverRequest,
+        Response $response,
+        User $user
+    ): ?IdentityInterface {
+        try {
+            $serverRequest = $resourceServer->validateAuthenticatedRequest($serverRequest);
+
+            $identity = $user->loginByAccessToken(
+                $serverRequest->getAttribute('oauth_access_token_id'),
+                static::class
+            );
+
+            if ($identity === null) {
+                $this->handleFailure($response);
+            }
+
+            return $identity;
+        } catch (OAuthServerException $e) {
+            throw new OAuthHttpException($e);
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new HttpException(500, 'Unable to validate the request.', 0, YII_DEBUG ? $e : null);
+        }
     }
 }

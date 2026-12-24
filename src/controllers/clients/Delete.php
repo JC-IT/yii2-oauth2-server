@@ -6,7 +6,6 @@ namespace JCIT\oauth2\controllers\clients;
 use JCIT\oauth2\repositories\ClientRepository;
 use yii\base\Action;
 use yii\web\NotFoundHttpException;
-use yii\web\Request;
 use yii\web\User;
 
 class Delete extends Action
@@ -23,9 +22,8 @@ class Delete extends Action
     }
 
     public function run(
-        Request $request,
         User $user,
-        int $id,
+        int|string $id,
     ) {
         $client = $this->clientRepository->fetch($id);
         if (!$client) {
@@ -36,10 +34,7 @@ class Delete extends Action
             ($this->accessCheck)($user, $client);
         }
 
-        // Preferred to use isDelete but the default action column of Yii sends post request
-        if ($request->isPost) {
-            $client->delete();
-        }
+        $client->delete();
 
         return $this->controller->redirect(['index']);
     }

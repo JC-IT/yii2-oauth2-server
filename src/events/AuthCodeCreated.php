@@ -11,7 +11,7 @@ class AuthCodeCreated extends Event
 
     public function __construct(
         private string $tokenIdentifier,
-        private $userIdentifier,
+        private string|null $userIdentifier,
         private string $clientIdentifier,
         $config = []
     ) {
@@ -28,7 +28,10 @@ class AuthCodeCreated extends Event
         return $this->tokenIdentifier;
     }
 
-    public function getUserIdentifier(): string
+    /**
+     * Null for tokens issued via the client credentials grant
+     */
+    public function getUserIdentifier(): string|null
     {
         return $this->userIdentifier;
     }

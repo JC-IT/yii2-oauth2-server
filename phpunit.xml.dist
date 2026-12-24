@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="integration">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+    <php>
+        <env name="OAUTH2_TEST_DSN" value="mysql:host=127.0.0.1;port=33061;dbname=oauth2_test"/>
+        <env name="OAUTH2_TEST_USERNAME" value="root"/>
+        <env name="OAUTH2_TEST_PASSWORD" value="test"/>
+    </php>
+</phpunit>

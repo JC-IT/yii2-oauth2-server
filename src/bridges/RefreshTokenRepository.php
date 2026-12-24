@@ -3,15 +3,13 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\bridges;
 
-use DateTimeImmutable;
-use JCIT\oauth2\events\RefreshTokenCreated;
-use JCIT\oauth2\traits\EventDispatchTrait;
+use JCIT\oauth2\exceptions\FailedSaveException;
+use JCIT\oauth2\helpers\DateTime;
 use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 
 class RefreshTokenRepository implements RefreshTokenRepositoryInterface
 {
-    use EventDispatchTrait;
 
     public function __construct(
         protected \JCIT\oauth2\repositories\AccessTokenRepository $accessTokenRepository,
@@ -19,44 +17,30 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
     ) {
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getNewRefreshToken(): RefreshToken
     {
         return new RefreshToken();
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function isRefreshTokenRevoked($tokenId): bool
+    public function isRefreshTokenRevoked(string $tokenId): bool
     {
         return $this->refreshTokenRepository->isRevoked($tokenId);
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function persistNewRefreshToken(RefreshTokenEntityInterface $refreshTokenEntity): void
     {
+        $accessToken = $this->accessTokenRepository->fetch($refreshTokenEntity->getAccessToken()->getIdentifier())
+            ?? throw new FailedSaveException(['accessTokenId' => ['Access token not found.']]);
+
         $this->refreshTokenRepository->create([
             'identifier' => $refreshTokenEntity->getIdentifier(),
-            'accessTokenId' => $this->accessTokenRepository->fetch($refreshTokenEntity->getAccessToken()->getIdentifier())->id,
-            'expiresAt' => $refreshTokenEntity->getExpiryDateTime()->format(DateTimeImmutable::ATOM),
+            'accessTokenId' => $accessToken->id,
+            'expiresAt' => DateTime::format($refreshTokenEntity->getExpiryDateTime()),
         ]);
-
-        $this->dispatch(RefreshTokenCreated::EVENT, new RefreshTokenCreated(
-            $refreshTokenEntity->getIdentifier(),
-            $refreshTokenEntity->getAccessToken()->getIdentifier(),
-        ));
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function revokeRefreshToken($tokenId): void
+    public function revokeRefreshToken(string $tokenId): void
     {
-        $this->accessTokenRepository->revoke($tokenId);
+        $this->refreshTokenRepository->revoke($tokenId);
     }
 }

@@ -6,10 +6,7 @@ namespace JCIT\oauth2\models\activeRecord;
 use JCIT\oauth2\models\ActiveRecord;
 use JCIT\oauth2\Module;
 use JCIT\oauth2\queries\ClientQuery;
-use yii\behaviors\TimestampBehavior;
-use yii\db\Expression;
 use yii\helpers\ArrayHelper;
-use yii\validators\BooleanValidator;
 use yii\validators\DefaultValueValidator;
 use yii\validators\EachValidator;
 use yii\validators\RangeValidator;
@@ -28,12 +25,8 @@ use yii\validators\UrlValidator;
  * @property array $grantTypes [json]
  * @property array $allowedScopes [json]
  * @property array $defaultScopes [json]
- * @property int $createdAt [timestamp]
- * @property int $updatedAt [timestamp]
- * @property int $revokedAt [timestamp]
  *
  * @property-read bool $isConfidential
- * @property-read bool $isRevoked
  */
 class Client extends ActiveRecord
 {
@@ -43,7 +36,7 @@ class Client extends ActiveRecord
             'allowedScopes' => \Yii::t('JCIT.oauth2', 'The client is only allowed to use these scopes.'),
             'defaultScopes' => \Yii::t('JCIT.oauth2', 'These scopes will automatically be requested.'),
             'grantTypes' => \Yii::t('JCIT.oauth2', 'The login methods this client is allowed to use.'),
-            'identifier' => \Yii::t('JCIT.oauth2', 'The username the client required to identify itself. Can only contain a-z, A-Z, 0-9 and -.'),
+            'identifier' => \Yii::t('JCIT.oauth2', 'The username the client required to identify itself. Must be at least 12 characters and can only contain a-z, 0-9 and -.'),
             'redirectUris' => \Yii::t('JCIT.oauth2', 'URLs that can be redirected to. These need to be full urls (except query parameters)!'),
             'secret' => \Yii::t('JCIT.oauth2', 'The password the client required to identify itself.'),
         ];
@@ -62,19 +55,9 @@ class Client extends ActiveRecord
         ];
     }
 
-    public function behaviors(): array
+    public static function tableName(): string
     {
-        return ArrayHelper::merge(
-            parent::behaviors(),
-            [
-                TimestampBehavior::class => [
-                    'class' => TimestampBehavior::class,
-                    'createdAtAttribute' => 'createdAt',
-                    'updatedAtAttribute' => 'updatedAt',
-                    'value' => new Expression('NOW()'),
-                ]
-            ]
-        );
+        return '{{%client}}';
     }
 
     public static function find(): ClientQuery
@@ -87,28 +70,24 @@ class Client extends ActiveRecord
         return !is_null($this->secret);
     }
 
-    public function getIsRevoked(): bool
-    {
-        return !is_null($this->revokedAt);
-    }
-
+    /**
+     * @return array<string, string> The grants enabled in the module
+     */
     public function grantOptions(): array
     {
-        return [
-            'authorization_code' => \Yii::t('JCIT.oauth2', 'Authorization code'),
-            'client_credentials' => \Yii::t('JCIT.oauth2', 'Client credentials'),
-            'device_code' => \Yii::t('JCIT.oauth2', 'Device code'),
-            'implicit' => \Yii::t('JCIT.oauth2', 'Implicit'),
-            'password' => \Yii::t('JCIT.oauth2', 'Password'),
-            'refresh_token' => \Yii::t('JCIT.oauth2', 'Refresh token'),
-        ];
+        $module = Module::getInstance();
+        return array_filter(
+            Module::grantOptions(),
+            static fn (string $grant) => $module->hasGrant($grant),
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     public function rules(): array
     {
         return [
             [['identifier', 'grantTypes', 'name'], RequiredValidator::class],
-            [['identifier'], StringValidator::class, 'min' => 12],
+            [['identifier'], StringValidator::class, 'min' => 12, 'max' => 100],
             [['identifier'], RegularExpressionValidator::class, 'pattern' => '/^[a-z0-9\-]{12,}$/'],
             [['identifier'], UniqueValidator::class],
             [['name'], StringValidator::class],

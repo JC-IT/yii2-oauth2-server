@@ -3,21 +3,21 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\traits;
 
-use yii\db\Expression;
+use JCIT\oauth2\helpers\DateTime;
 
 trait ExpirableQueryTrait
 {
-    public function notExpired(): self
+    public function notExpired(): static
     {
         return $this->andWhere([
             'OR',
-            ['expiresAt' => null],
-            ['>=', 'expiresAt', new Expression('NOW()')],
+            [$this->qualify('expiresAt') => null],
+            ['>=', $this->qualify('expiresAt'), DateTime::now()],
         ]);
     }
 
-    public function expired(): self
+    public function expired(): static
     {
-        return $this->andWhere(['<', 'expiresAt', new Expression('NOW()')]);
+        return $this->andWhere(['<', $this->qualify('expiresAt'), DateTime::now()]);
     }
 }

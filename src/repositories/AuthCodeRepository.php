@@ -3,37 +3,47 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\repositories;
 
-use JCIT\oauth2\exceptions\FailedSaveException;
+use JCIT\oauth2\helpers\DateTime;
 use JCIT\oauth2\models\activeRecord\AuthCode;
-use yii\db\Expression;
+use JCIT\oauth2\queries\AuthCodeQuery;
+use JCIT\oauth2\traits\SaveTokenTrait;
 
 class AuthCodeRepository
 {
-    public function create($attributes): AuthCode
+    use SaveTokenTrait;
+
+    /** @var class-string<AuthCode> */
+    public string $authCodeClass = AuthCode::class;
+
+    public function create(array $attributes): AuthCode
     {
-        $model = new AuthCode($attributes);
-
-        if (!$model->save()) {
-            throw new FailedSaveException($model->errors);
-        }
-
+        $model = new ($this->authCodeClass)($attributes);
+        $this->saveToken($model);
         return $model;
     }
 
     public function fetch(string $identifier): ?AuthCode
     {
-        return AuthCode::findOne(['identifier' => $identifier]);
+        return $this->find()->andWhere(['identifier' => $identifier])->one();
+    }
+
+    public function find(): AuthCodeQuery
+    {
+        return $this->authCodeClass::find();
     }
 
     public function isRevoked(string $identifier): bool
     {
         $model = $this->fetch($identifier);
 
-        return !$model || !is_null($model->revokedAt);
+        return !$model || $model->isRevoked;
     }
 
     public function revoke(string $identifier): void
     {
-        AuthCode::updateAll(['revokedAt' => new Expression('NOW()')], ['identifier' => $identifier]);
+        $this->authCodeClass::updateAll(
+            ['revokedAt' => DateTime::now()],
+            ['identifier' => $identifier, 'revokedAt' => null]
+        );
     }
 }

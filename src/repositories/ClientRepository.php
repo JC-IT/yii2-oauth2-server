@@ -4,33 +4,35 @@ declare(strict_types=1);
 namespace JCIT\oauth2\repositories;
 
 use JCIT\oauth2\models\activeRecord\Client;
-use yii\db\ActiveQuery;
+use JCIT\oauth2\queries\ClientQuery;
 
 class ClientRepository
 {
+    /** @var class-string<Client> */
+    public string $clientClass = Client::class;
+
     public function createNew(): Client
     {
-        return new Client();
+        return new ($this->clientClass)();
     }
 
-    public function fetch(int $id): ?Client
+    public function fetch(int|string $id): ?Client
     {
-        return Client::findOne(['id' => $id]);
+        return $this->find()->andWhere(['id' => $id])->one();
     }
 
     public function fetchByIdentifier(string $identifier): ?Client
     {
-        return Client::findOne(['identifier' => $identifier]);
+        return $this->find()->andWhere(['identifier' => $identifier])->one();
     }
 
     public function fetchActiveByIdentifier(string $identifier): ?Client
     {
-        $client = $this->fetchByIdentifier($identifier);
-        return $client && is_null($client->revokedAt) ? $client : null;
+        return $this->find()->andWhere(['identifier' => $identifier])->notRevoked()->one();
     }
 
-    public function find(): ActiveQuery
+    public function find(): ClientQuery
     {
-        return Client::find();
+        return $this->clientClass::find();
     }
 }

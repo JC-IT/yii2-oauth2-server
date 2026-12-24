@@ -6,43 +6,25 @@ namespace JCIT\oauth2\models\activeRecord;
 use JCIT\oauth2\models\ActiveRecord;
 use JCIT\oauth2\queries\AccessTokenQuery;
 use JCIT\oauth2\queries\RefreshTokenQuery;
-use yii\behaviors\TimestampBehavior;
-use yii\db\Expression;
-use yii\helpers\ArrayHelper;
 use yii\validators\ExistValidator;
 use yii\validators\RequiredValidator;
 use yii\validators\StringValidator;
-use yii\validators\UniqueValidator;
 
 /**
- * @property int $id [int]
- * @property string $identifier [varchar(100)]
- * @property int $accessTokenId [int]
- * @property int $createdAt [timestamp]
- * @property int $updatedAt [timestamp]
- * @property int $expiresAt [timestamp]
- * @property int $revokedAt [timestamp]
+ * @property int $id
+ * @property string $identifier
+ * @property int $accessTokenId
+ * @property string|null $expiresAt
  *
  * @property-read AccessToken $accessToken
- * @property-read bool $isRevoked
  */
 class RefreshToken extends ActiveRecord
 {
     protected string $accessTokenClass = AccessToken::class;
 
-    public function behaviors(): array
+    public static function tableName(): string
     {
-        return ArrayHelper::merge(
-            parent::behaviors(),
-            [
-                TimestampBehavior::class => [
-                    'class' => TimestampBehavior::class,
-                    'createdAtAttribute' => 'createdAt',
-                    'updatedAtAttribute' => 'updatedAt',
-                    'value' => new Expression('NOW()'),
-                ]
-            ]
-        );
+        return '{{%refresh_token}}';
     }
 
     public static function find(): RefreshTokenQuery
@@ -55,17 +37,11 @@ class RefreshToken extends ActiveRecord
         return $this->hasOne($this->accessTokenClass, ['id' => 'accessTokenId']);
     }
 
-    public function getIsRevoked(): bool
-    {
-        return !is_null($this->revokedAt);
-    }
-
     public function rules(): array
     {
         return [
             [['!accessTokenId', '!identifier'], RequiredValidator::class],
-            [['!identifier'], StringValidator::class],
-            [['!identifier'], UniqueValidator::class],
+            [['!identifier'], StringValidator::class, 'max' => 100],
             [['!accessTokenId'], ExistValidator::class, 'targetRelation' => 'accessToken'],
         ];
     }

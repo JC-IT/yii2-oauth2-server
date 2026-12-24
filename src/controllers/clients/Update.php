@@ -29,7 +29,7 @@ class Update extends Action
         Request $request,
         Security $security,
         User $user,
-        int $id
+        int|string $id
     ) {
         $client = $this->clientRepository->fetch($id);
         if (!$client) {

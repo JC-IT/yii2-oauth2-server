@@ -3,37 +3,47 @@ declare(strict_types=1);
 
 namespace JCIT\oauth2\repositories;
 
-use JCIT\oauth2\exceptions\FailedSaveException;
+use JCIT\oauth2\helpers\DateTime;
 use JCIT\oauth2\models\activeRecord\RefreshToken;
-use yii\db\Expression;
+use JCIT\oauth2\queries\RefreshTokenQuery;
+use JCIT\oauth2\traits\SaveTokenTrait;
 
 class RefreshTokenRepository
 {
-    public function create($attributes): RefreshToken
+    use SaveTokenTrait;
+
+    /** @var class-string<RefreshToken> */
+    public string $refreshTokenClass = RefreshToken::class;
+
+    public function create(array $attributes): RefreshToken
     {
-        $model = new RefreshToken($attributes);
-
-        if (!$model->save()) {
-            throw new FailedSaveException($model->errors);
-        }
-
+        $model = new ($this->refreshTokenClass)($attributes);
+        $this->saveToken($model);
         return $model;
     }
 
     public function fetch(string $identifier): ?RefreshToken
     {
-        return RefreshToken::findOne(['identifier' => $identifier]);
+        return $this->find()->andWhere(['identifier' => $identifier])->one();
+    }
+
+    public function find(): RefreshTokenQuery
+    {
+        return $this->refreshTokenClass::find();
     }
 
     public function isRevoked(string $identifier): bool
     {
         $model = $this->fetch($identifier);
 
-        return !$model || is_null($model->revokedAt);
+        return !$model || $model->isRevoked;
     }
 
     public function revoke(string $identifier): void
     {
-        RefreshToken::updateAll(['revokedAt' => new Expression('NOW()')], ['identifier' => $identifier]);
+        $this->refreshTokenClass::updateAll(
+            ['revokedAt' => DateTime::now()],
+            ['identifier' => $identifier, 'revokedAt' => null]
+        );
     }
 }

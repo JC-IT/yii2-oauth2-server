@@ -27,7 +27,7 @@ class HttpBearerAuth extends AuthMethod
         return new BearerTokenValidator($this->getAccessTokenRepository());
     }
 
-    protected function getTokenType()
+    protected function getTokenType(): string
     {
         return 'Bearer';
     }

@@ -10,9 +10,10 @@ use JCIT\oauth2\repositories\ScopeRepository;
 use JCIT\oauth2\traits\PopulatePsrResponseTrait;
 use League\OAuth2\Server\Entities\UserEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
-use League\OAuth2\Server\RequestTypes\AuthorizationRequest;
+use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use yii\base\Action;
-use yii\base\Security;
+use yii\web\BadRequestHttpException;
+use yii\web\HttpException;
 use yii\web\Request;
 use yii\web\Response;
 use yii\web\ServerErrorHttpException;
@@ -23,8 +24,7 @@ class Authorize extends Action
 {
     use PopulatePsrResponseTrait;
 
-    const SESSION_AUTH_REQUEST = 'authRequest';
-    const SESSION_AUTH_TOKEN = 'authToken';
+    public const SESSION_AUTH_REQUEST = 'oauth2AuthRequest';
 
     public string $viewFile = 'authorize';
     public string $formModelClass = \JCIT\oauth2\models\Authorize::class;
@@ -41,7 +41,7 @@ class Authorize extends Action
 
     protected function approveRequest(
         Module $module,
-        AuthorizationRequest $authorizationRequest,
+        AuthorizationRequestInterface $authorizationRequest,
         UserEntityInterface $userEntity,
         Response $response
     ): Response {
@@ -56,85 +56,111 @@ class Authorize extends Action
         return $response;
     }
 
+    /**
+     * Lets the League server build the access_denied redirect so the redirect uri, state and
+     * fragment/query handling follow the specification
+     */
     protected function denyRequest(
-        AuthorizationRequest $authorizationRequest,
-        Request $request,
+        Module $module,
+        AuthorizationRequestInterface $authorizationRequest,
+        UserEntityInterface $userEntity,
         Response $response
     ): Response {
-        $redirectUri = $authorizationRequest->getRedirectUri();
-        $clientRedirectUris = $authorizationRequest->getClient()->getRedirectUri();
-        if (!in_array($redirectUri, $clientRedirectUris)) {
-            $redirectUri = reset($clientRedirectUris);
+        $authorizationRequest->setUser($userEntity);
+        $authorizationRequest->setAuthorizationApproved(false);
+
+        try {
+            $psrResponse = $module->getAuthorizationServer()->completeAuthorizationRequest($authorizationRequest, $module->getServerResponse());
+        } catch (OAuthServerException $exception) {
+            $psrResponse = $exception->generateHttpResponse(
+                $module->getServerResponse(),
+                $authorizationRequest->getGrantTypeId() === Module::GRANT_IMPLICIT
+            );
         }
 
-        $separator = $authorizationRequest->getGrantTypeId() === 'implicit' ? '#' : (strstr($redirectUri, '?') ? '&' : '?');
+        $this->convertResponse($psrResponse, $response);
 
-        return $response->redirect($redirectUri . $separator . 'error=access_denied&state=' . $request->getQueryParam('state'));
+        return $response;
     }
 
     public function run(
         Request $request,
         Response $response,
         Session $session,
-        Security $security,
         User $user,
     ) {
         /** @var Module $module */
         $module = $this->controller->module;
-        $psrRequest = $module->getServerRequest();
 
         try {
-            $authRequest = $session->get(self::SESSION_AUTH_REQUEST)
-                ?? $module->getAuthorizationServer()->validateAuthorizationRequest($psrRequest);
-
             if ($user->isGuest) {
+                // Validate before redirecting to login so invalid requests fail immediately
+                if (!$request->isPost) {
+                    $module->getAuthorizationServer()->validateAuthorizationRequest($module->getServerRequest());
+                }
                 return $user->loginRequired();
             }
 
-            /** @var \JCIT\oauth2\models\Authorize $model */
-            $model = new ($this->formModelClass)($authRequest, $user->identity);
+            /** @var UserEntityInterface $identity */
+            $identity = $user->identity;
 
-            if ($request->isPost && $model->load($request->bodyParams) && $model->validate()) {
-                $session->remove(self::SESSION_AUTH_REQUEST);
-                $session->remove(self::SESSION_AUTH_TOKEN);
-                if ($model->accept) {
-                    return $this->approveRequest($module, $authRequest, $user->identity, $response);
-                } else {
-                    return $this->denyRequest($authRequest, $request, $response);
+            if ($request->isPost) {
+                // The consent form posts back, the request that was consented to is in the session
+                $authRequest = $session->get(self::SESSION_AUTH_REQUEST);
+                if (!$authRequest instanceof AuthorizationRequestInterface) {
+                    throw new BadRequestHttpException('No authorization request in progress.');
                 }
+
+                /** @var \JCIT\oauth2\models\Authorize $model */
+                $model = new ($this->formModelClass)($authRequest, $identity);
+                if ($model->load($request->bodyParams) && $model->validate()) {
+                    $session->remove(self::SESSION_AUTH_REQUEST);
+
+                    return $model->accept
+                        ? $this->approveRequest($module, $authRequest, $identity, $response)
+                        : $this->denyRequest($module, $authRequest, $identity, $response);
+                }
+            } else {
+                // Always start from the current query, a request left in the session must never take precedence
+                $session->remove(self::SESSION_AUTH_REQUEST);
+                $authRequest = $module->getAuthorizationServer()->validateAuthorizationRequest($module->getServerRequest());
+
+                /** @var \JCIT\oauth2\models\Authorize $model */
+                $model = new ($this->formModelClass)($authRequest, $identity);
             }
 
             $scopesToApprove = $this->scopeRepository->resolveForAuthorizationRequest($module, $authRequest);
 
-            $accessToken = $this->accessTokenRepository->fetchValidForUser($user->identity, $authRequest->getClient());
+            $accessToken = $this->accessTokenRepository->fetchValidForUser($identity, $authRequest->getClient());
             if ($accessToken) {
-                foreach ($scopesToApprove as $key => $scope) {
-                    if (in_array($scope->getIdentifier(), $accessToken->scopes)) {
-                        unset($scopesToApprove[$key]);
-                    }
-                }
+                $scopesToApprove = array_filter(
+                    $scopesToApprove,
+                    static fn ($scope) => !in_array($scope->getIdentifier(), $accessToken->scopes, true)
+                );
             }
 
             if (empty($scopesToApprove)) {
-                return $this->approveRequest($module, $authRequest, $user->identity, $response);
+                $session->remove(self::SESSION_AUTH_REQUEST);
+                return $this->approveRequest($module, $authRequest, $identity, $response);
             }
 
             $session->set(self::SESSION_AUTH_REQUEST, $authRequest);
-            $session->set(self::SESSION_AUTH_TOKEN, $authToken = $security->generateRandomString());
 
             return $this->controller->render(
                 $this->viewFile,
                 [
-                    'authToken' => $authToken,
                     'model' => $model,
                     'scopes' => $scopesToApprove,
                 ]
             );
         } catch (OAuthServerException $exception) {
             throw new OAuthHttpException($exception);
+        } catch (HttpException $exception) {
+            throw $exception;
         } catch (\Exception $exception) {
             throw new ServerErrorHttpException(
-                'Unable to respond to authorization request.', 0,
+                'Unable to respond to authorization request.',
+                0,
                 YII_DEBUG ? $exception : null
             );
         }
