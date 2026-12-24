@@ -210,6 +210,22 @@ Available: `CLIENT_AUTHENTICATION_FAILED`, `USER_AUTHENTICATION_FAILED`, `REFRES
 
 `AuthCodeCreated::EVENT` is triggered when an authorization code is issued.
 
+### Translations
+
+Messages use the category `JCIT.oauth2` and are translated to Dutch in `src/i18n`. Configure the category in the `i18n`
+component of the application to use another message source, i.e. to manage the translations in a database:
+
+```php
+'i18n' => [
+    'translations' => [
+        'JCIT.oauth2' => [
+            'class' => \yii\i18n\DbMessageSource::class,
+            'sourceLanguage' => 'en-US',
+        ],
+    ],
+],
+```
+
 ## Tests
 
 The tests are integration tests against MySQL:

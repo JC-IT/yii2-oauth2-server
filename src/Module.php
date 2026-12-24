@@ -53,6 +53,14 @@ class Module extends \yii\base\Module implements BootstrapInterface
     public const GRANT_IMPLICIT = 'implicit';
     public const GRANT_PASSWORD = 'password';
     public const GRANT_REFRESH_TOKEN = 'refresh_token';
+    public const GRANTS = [
+        self::GRANT_AUTHORIZATION_CODE,
+        self::GRANT_CLIENT_CREDENTIALS,
+        self::GRANT_DEVICE_CODE,
+        self::GRANT_IMPLICIT,
+        self::GRANT_PASSWORD,
+        self::GRANT_REFRESH_TOKEN,
+    ];
 
     public string|array|Connection $db = 'db';
 
@@ -353,7 +361,8 @@ class Module extends \yii\base\Module implements BootstrapInterface
     {
         $this->registerTranslations();
 
-        $unknownGrants = array_diff($this->enabledGrants, array_keys(static::grantOptions()));
+        // Not via grantOptions(), that would load the translations on every request the module is bootstrapped
+        $unknownGrants = array_diff($this->enabledGrants, self::GRANTS);
         if (!empty($unknownGrants)) {
             throw new InvalidConfigException('Unknown grant(s) enabled: ' . implode(', ', $unknownGrants));
         }
@@ -464,7 +473,7 @@ class Module extends \yii\base\Module implements BootstrapInterface
             ?? [
                 'class' => PhpMessageSource::class,
                 'sourceLanguage' => 'en-US',
-                'basePath' => '@vendor/jc-it/yii2-oauth2-server/src/i18n'
+                'basePath' => __DIR__ . '/i18n',
             ];
     }
 }
